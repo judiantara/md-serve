@@ -1,0 +1,17 @@
+[package]
+name = "md_server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1.0", features = ["full"] }
+pulldown-cmark = "0.11"
+syntect = "5.2"
+walkdir = "2.4"
+clap = { version = "4.4", features = ["derive"] }
+rust-embed = "8.12"
+mime_guess = "2.0.5"
+html-escape = "0.2.15"
+serde = { version = "1.0.229", features = ["std", "derive", "serde_derive"] }
+infer = "0.22.0"

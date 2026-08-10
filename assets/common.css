@@ -1,0 +1,97 @@
+body {
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 45px;
+    display: flex;
+    font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Noto-Sans,Helvetica,Arial,sans-serif;
+    transition: margin-left 0.3s ease;
+}
+.sidebar {
+    width: 280px;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    overflow-y: auto;
+    background: #f6f8fa;
+    border-right: 1px solid #d0d7de;
+    padding: 20px;
+    transition: transform 0.3s ease;
+    z-index: 100;
+}
+.sidebar.collapsed {
+    transform: translateX(-100%);
+}
+.main-content {
+    margin-left: 320px;
+    flex: 1;
+    padding: 20px;
+    transition: margin-left 0.3s ease, max-width 0.3s ease;
+}
+.main-content.expanded {
+    margin-left: 40px;
+}
+.toggle-btn {
+    position: fixed;
+    top: 15px;
+    left: 300px;
+    z-index: 101;
+    background: #f0f6fc;
+    border: 1px solid rgba(27,31,35,0.15);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #0969da;
+    transition: left 0.3s ease;
+}
+.toggle-btn:hover {
+    background: #ebf0f4;
+}
+.toggle-btn.collapsed {
+    left: 20px;
+}
+.nav-buttons {
+    margin-top: 40px;
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #d0d7de;
+    padding-top: 20px;
+}
+.nav-buttons a {
+    padding: 8px 16px;
+    background: #f0f6fc;
+    border: 1px solid rgba(27,31,35,0.15);
+    border-radius: 6px;
+    text-decoration: none;
+    color: #0969da;
+}
+.nav-buttons a:hover {
+    background: #ebf0f4;
+}
+.markdown-body table {
+    display: block;
+    width: 100%;
+    width: max-content;
+    max-width: 100%;
+    overflow: auto;
+    margin-top: 0;
+    margin-bottom: 16px;
+    border-spacing: 0;
+    border-collapse: collapse;
+}
+.markdown-body table tr {
+    background-color: #ffffff;
+    border-top: 1px solid #d0d7de;
+}
+.markdown-body table tr:nth-child(2n) {
+    background-color: #f6f8fa;
+}
+.markdown-body table th,
+.markdown-body table td {
+    padding: 6px 13px;
+    border: 1px solid #d0d7de;
+}
+.markdown-body table th {
+    font-weight: 600;
+}
