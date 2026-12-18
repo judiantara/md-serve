@@ -127,3 +127,19 @@ input[type="checkbox"]:checked + label::before {
 li {
     margin: 4px 0;
 }
+.sidebar h2 a {
+    color: inherit;
+    text-decoration: none;
+}
+.sidebar a.active {
+    font-weight: 600;
+    color: #1f2328;
+}
+.mermaid-error {
+    padding: 8px 12px;
+    margin-bottom: 16px;
+    border: 1px solid #ff818266;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #82071e;
+}

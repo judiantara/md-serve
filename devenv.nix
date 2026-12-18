@@ -12,6 +12,7 @@ in
   '';
 
   packages = with pkgs; [
+    curl
     coreutils
     gnugrep
     tailwindcss_4

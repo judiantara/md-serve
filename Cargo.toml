@@ -1,20 +1,28 @@
 [package]
-name = "md_server"
+name = "md-serve"
+description = "Serve a directory of markdown files (with mermaid diagrams) as a browsable site"
+repository = "https://github.com/judiantara/md-serve"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-axum = "0.7"
-tokio = { version = "1.0", features = ["full"] }
-pulldown-cmark = "0.11"
-syntect = "5.2"
-walkdir = "2.4"
-clap = { version = "4.4", features = ["derive"] }
-rust-embed = "8.12"
+axum = "0.8.9"
+tokio = { version = "1.54.2", features = ["full"] }
+pulldown-cmark = "0.13.6"
+syntect = "5.3.0"
+walkdir = "3.1.1"
+clap = { version = "4.6.10", features = ["derive"] }
+rust-embed = "8.14.0"
 mime_guess = "2.0.5"
-html-escape = "0.2.15"
+html-escape = "0.3.1"
 serde = { version = "1.0.229", features = ["std", "derive", "serde_derive"] }
 infer = "0.22.0"
 regex = "1.13.1"
 heck = "0.5.0"
-nanoid = "0.5.0"
+percent-encoding = "2.3.2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
