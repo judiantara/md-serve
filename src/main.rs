@@ -3,8 +3,8 @@ mod renderer;
 
 use axum::{
     extract::{Path, State},
-    http::{header, StatusCode},
-    response::{Html, IntoResponse, Response},
+    http::{header, StatusCode, HeaderMap},
+    response::{IntoResponse},
     routing::get,
     Router,
 };
@@ -49,70 +49,73 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
-async fn index_handler(State(state): State<AppState>) -> Response {
+async fn index_handler(State(state): State<AppState>) -> Result<impl IntoResponse, StatusCode> {
     // Check for README.md or index.md in root
     for candidate in &["README.md", "index.md", "Readme.md"] {
         let candidate_path = state.sitemap.root_path.join(candidate);
         if candidate_path.exists() {
             if let Ok(content) = tokio::fs::read_to_string(candidate_path).await {
-                return serve_page_content(&state, candidate, &content).await;
+                let mut headers = HeaderMap::new();
+                headers.insert(header::CONTENT_TYPE, "text/html; charset=utf-8".parse().unwrap());
+                return Ok((headers, as_html(&state, candidate, &content).into_bytes()));
             }
         }
     }
 
-    // Fallback if no index file exists: redirect to first available markdown page
-    if let Some((first_url, _)) = state.sitemap.flat_pages.first() {
-        return axum::response::Redirect::to(first_url).into_response();
-    }
+    // // Fallback if no index file exists: redirect to first available markdown page
+    // if let Some((first_url, _)) = state.sitemap.flat_pages.first() {
+    //     return Ok(axum::response::Redirect::to(first_url).into_response());
+    // }
 
-    Html("<h1>No Markdown files found in this directory.</h1>".to_string()).into_response()
+    Err(StatusCode::NOT_FOUND)
 }
 
-async fn page_handler(State(state): State<AppState>, Path(path): Path<String>) -> Response {
-    // 1. Check if the path is requesting an image directly (e.g., .jpg, .png)
+async fn page_handler(State(state): State<AppState>, Path(path): Path<String>) -> Result<impl IntoResponse, StatusCode> {
     let target_path = state.sitemap.root_path.join(&path);
 
+    println!("Serving {}", target_path.display());
+
     if target_path.exists() && target_path.is_file() {
-        if let Some(ext) = target_path.extension().and_then(|e| e.to_str()) {
-            let ext_lower = ext.to_lowercase();
-            if ext_lower == "jpg" || ext_lower == "png" {
-                // Read and serve binary image data with appropriate Content-Type
-                return match tokio::fs::read(&target_path).await {
-                    Ok(bytes) => {
-                        let content_type = if ext_lower == "png" {
-                            "image/png"
-                        } else {
-                            "image/jpeg"
-                        };
+        if let Ok(content) = tokio::fs::read(&target_path).await {
+            let mut headers = HeaderMap::new();
+            if let Some(kind) = infer::get(&content) {
+                if kind.mime_type().starts_with("image/") {
+                    headers.insert(header::CONTENT_TYPE, kind.mime_type().parse().unwrap());
+                    return Ok((headers, content));
+                }
 
-                        ([(header::CONTENT_TYPE, content_type)], bytes).into_response()
-                    }
-                    Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                };
+                headers.insert(header::CONTENT_TYPE, "application/octet-stream".parse().unwrap());
+                return Ok((headers, content));
             }
+
+            if is_markdown(&target_path) {
+                headers.insert(header::CONTENT_TYPE, "text/html; charset=utf-8".parse().unwrap());
+                return Ok((headers, as_html(&state, &path.to_string(), &String::from_utf8_lossy(&content)).into_bytes()));
+            }
+
+            println!("File kind unknown");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
+        println!("unable read File {}", target_path.display());
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
-
-    // 2. Fallback logic for Markdown / HTML pages
-    let rel_md_path = path.strip_suffix(".html").unwrap_or(&path).to_string() + ".md";
-    let md_target_path = state.sitemap.root_path.join(&rel_md_path);
-
-    if !md_target_path.exists() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-
-    match tokio::fs::read_to_string(&md_target_path).await {
-        Ok(content) => serve_page_content(&state, &rel_md_path, &content.replace(".md", ".html")).await,
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    println!("File not found");
+    Err(StatusCode::NOT_FOUND)
 }
 
-async fn serve_page_content(state: &AppState, rel_path: &str, content: &str) -> Response {
+fn is_markdown(path: &PathBuf) -> bool {
+    path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map_or(false, |ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"))
+}
+
+fn as_html(state: &AppState, rel_path: &str, content: &str) -> String {
     let html_content = Renderer::render_markdown(content);
     let sidebar_html = Renderer::render_sidebar_html(&state.sitemap.tree);
 
     // Compute Prev / Next Links
-    let current_url = format!("/{}", PathBuf::from(rel_path).with_extension("html").to_string_lossy());
+    let current_url = format!("/{}", PathBuf::from(rel_path).to_string_lossy());
     let mut prev_html = String::new();
     let mut next_html = String::new();
 
@@ -129,9 +132,8 @@ async fn serve_page_content(state: &AppState, rel_path: &str, content: &str) -> 
     }
 
     let nav_buttons = format!("{} {}", prev_html, next_html);
-    let final_html = Renderer::render_layout("Documentation", &html_content, &sidebar_html, &nav_buttons);
 
-    Html(final_html).into_response()
+    Renderer::render_layout("Documentation", &html_content, &sidebar_html, &nav_buttons)
 }
 
 async fn asset_handler(Path(path): Path<String>) -> impl IntoResponse {

@@ -15,3 +15,6 @@ mime_guess = "2.0.5"
 html-escape = "0.2.15"
 serde = { version = "1.0.229", features = ["std", "derive", "serde_derive"] }
 infer = "0.22.0"
+regex = "1.13.1"
+heck = "0.5.0"
+nanoid = "0.5.0"

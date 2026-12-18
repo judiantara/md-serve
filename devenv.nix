@@ -1,12 +1,37 @@
-{ ... }:
+{ pkgs, ... }:
 
+let
+  workdir = "${toString ./.}";
+in
 {
+  env = {
+    WORKDIR = "${workdir}";
+  };
+
+  enterShell = ''
+  '';
+
+  packages = with pkgs; [
+    coreutils
+    gnugrep
+    tailwindcss_4
+    tailwindcss-language-server
+    mermaid-cli
+    gnumake
+    python3
+    perl
+  ];
+
   languages.rust = {
     enable = true;
-    # https://devenv.sh/reference/options/#languagesrustchannel
     channel = "stable";
-
-    components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" ];
-    targets = [ "x86_64-unknown-linux-musl" "aarch64-unknown-linux-musl" ];
+    components = [
+      "rustc"
+      "cargo"
+      "clippy"
+      "rustfmt"
+      "rust-analyzer"
+      "rust-src"
+    ];
   };
 }

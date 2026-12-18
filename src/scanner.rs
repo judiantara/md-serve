@@ -1,9 +1,14 @@
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 use serde::Serialize;
+use regex::Regex;
+use std::sync::LazyLock;
+use heck::ToTitleCase;
+use nanoid::nanoid;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct NavItem {
+    pub id: String,
     pub title: String,
     pub url: String,
     pub is_dir: bool,
@@ -15,6 +20,11 @@ pub struct DocSiteMap {
     pub flat_pages: Vec<(String, String)>, // (url, title)
     pub root_path: PathBuf,
 }
+
+// Initialize the regex lazily as a static item
+static TITLE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[_.\-]+").unwrap()
+});
 
 impl DocSiteMap {
     pub fn scan<P: AsRef<Path>>(root: P) -> Self {
@@ -60,36 +70,27 @@ impl DocSiteMap {
                 // Only include the directory if its recursive child tree contains valid files
                 if !children.is_empty() {
                     items.push(NavItem {
-                        title: file_name.to_string(),
-                               url: "".to_string(),
-                               is_dir: true,
-                               children,
+                        id: nanoid!(10),
+                        title: Self::title_case(&file_name),
+                        url: "".to_string(),
+                        is_dir: true,
+                        children,
                     });
                 }
             } else if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                 let ext_lower = ext.to_lowercase();
 
-                // Only collect specified extensions, completely ignore things like .sh
-                if ext_lower == "md" || ext_lower == "jpg" || ext_lower == "png" {
+                if ext_lower == "md" {
                     let rel_path = path.strip_prefix(root).unwrap();
 
-                    let (url, title) = if ext_lower == "md" {
-                        let url = format!("/{}", rel_path.with_extension("html").to_string_lossy());
-                        let title = file_name.trim_end_matches(".md").to_string();
-                        (url, title)
-                    } else {
-                        let url = format!("/{}", rel_path.to_string_lossy());
-                        let title = file_name.to_string();
-                        (url, title)
-                    };
-
-                    if ext_lower == "md" {
-                        flat_pages.push((url.clone(), title.clone()));
-                    }
+                    let url = format!("/{}", rel_path.to_string_lossy());
+                    let title = Self::title_case(&file_name.trim_end_matches(".md"));
+                    flat_pages.push((url.clone(), title.clone()));
 
                     items.push(NavItem {
-                        title,
-                        url,
+                        id: nanoid!(10),
+                        title: title,
+                        url: url,
                         is_dir: false,
                         children: vec![],
                     });
@@ -97,5 +98,9 @@ impl DocSiteMap {
             }
         }
         items
+    }
+
+    fn title_case(title: &str) -> String {
+        TITLE_REGEX.replace_all(&title, " ").to_string().to_title_case()
     }
 }

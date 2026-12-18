@@ -98,19 +98,18 @@ impl Renderer {
     }
 
     pub fn render_sidebar_html(items: &[crate::scanner::NavItem]) -> String {
-        let mut html = String::from("<ul>");
+        let mut html = String::from("");
         for item in items {
             if item.is_dir {
-                html.push_str(&format!("<li><strong>{}</strong>", item.title));
+                html.push_str(&format!(r#"<input type="checkbox" id="{}" checked><label for="{}">{}</label><ul>"#, item.id, item.id, item.title));
                 html.push_str(&Self::render_sidebar_html(&item.children));
-                html.push_str("</li>");
+                html.push_str("</ul>");
             } else {
                 if item.title != "README" {
                     html.push_str(&format!(r#"<li><a href="{}">{}</a></li>"#, item.url, item.title));
                 }
             }
         }
-        html.push_str("</ul>");
         html
     }
 }
