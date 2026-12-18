@@ -150,54 +150,76 @@ impl Renderer {
         prev_next: &str,
     ) -> String {
         let title = text(title);
+        let build = text(crate::version::SUMMARY.as_str());
+        let build_attr = attr(crate::version::SUMMARY.as_str());
         format!(
             r#"<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8">
+    <meta name="generator" content="md-serve {build_attr}">
     <title>{title}</title>
     <link rel="stylesheet" href="/assets/github-markdown.css">
     <link rel="stylesheet" href="/assets/common.css">
+    <link rel="icon" href="data:,">
     <script src="/assets/mermaid.min.js"></script>
     <script src="/assets/common.js"></script>
   </head>
   <body>
-    <button class="toggle-btn" onclick="toggleSidebar()">&larr;</button>
+    <button type="button" class="toggle-btn" onclick="toggleSidebar()" aria-label="Toggle sidebar">&larr;</button>
     <nav class="sidebar">
       <h2><a href="/">Documentation</a></h2>
       {sidebar_html}
     </nav>
+    <script>restoreTree();</script>
     <main class="main-content markdown-body">
       {content}
       <div class="nav-buttons">
         {prev_next}
       </div>
+      <footer class="build-info">md-serve {build}</footer>
     </main>
   </body>
 </html>"#
         )
     }
 
-    /// `current_url` gets the `active` class; `hidden_url` (the root index page) is omitted.
+    /// The sidebar file tree as nested lists. Folders are `<details>` (collapsible without
+    /// JavaScript; common.js remembers which ones were closed). `current_url` gets the
+    /// `active` class and its folders are marked `data-current` so they stay open;
+    /// `hidden_url` (the root index page) is omitted.
     pub fn render_sidebar_html(
         items: &[NavItem],
         current_url: &str,
         hidden_url: Option<&str>,
     ) -> String {
-        let mut html = String::new();
+        let mut html = String::from(r#"<ul class="nav-tree">"#);
+        Self::render_tree_items(&mut html, items, current_url, hidden_url);
+        html.push_str("</ul>");
+        html
+    }
+
+    fn render_tree_items(
+        html: &mut String,
+        items: &[NavItem],
+        current_url: &str,
+        hidden_url: Option<&str>,
+    ) {
         for item in items {
             if item.is_dir {
+                let current = if Self::contains_url(item, current_url) {
+                    " data-current"
+                } else {
+                    ""
+                };
                 html.push_str(&format!(
-                    r#"<input type="checkbox" id="{id}" checked><label for="{id}">{}</label><ul>"#,
-                    text(&item.title),
-                    id = attr(&item.id)
+                    r#"<li class="nav-dir"><details data-id="{}" open{}><summary>{}</summary><ul>"#,
+                    attr(&item.id),
+                    current,
+                    text(&item.title)
                 ));
-                html.push_str(&Self::render_sidebar_html(
-                    &item.children,
-                    current_url,
-                    hidden_url,
-                ));
-                html.push_str("</ul>");
+                Self::render_tree_items(html, &item.children, current_url, hidden_url);
+                html.push_str("</ul></details></li>");
             } else if Some(item.url.as_str()) != hidden_url {
                 let class = if item.url == current_url {
                     r#" class="active""#
@@ -205,14 +227,17 @@ impl Renderer {
                     ""
                 };
                 html.push_str(&format!(
-                    r#"<li><a href="{}"{}>{}</a></li>"#,
+                    r#"<li class="nav-file"><a href="{}"{}>{}</a></li>"#,
                     attr(&item.url),
                     class,
                     text(&item.title)
                 ));
             }
         }
-        html
+    }
+
+    fn contains_url(item: &NavItem, url: &str) -> bool {
+        item.url == url || item.children.iter().any(|c| Self::contains_url(c, url))
     }
 }
 
@@ -384,13 +409,74 @@ mod tests {
             "{html}"
         );
         assert!(!html.contains("/README.md"), "root index is hidden: {html}");
-        assert!(html.contains("Guide &lt;&amp;&gt;"), "{html}");
+        assert!(
+            html.contains("<summary>Guide &lt;&amp;&gt;</summary>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn sidebar_is_well_formed_nested_lists() {
+        let items = vec![
+            NavItem {
+                id: "nav-a".into(),
+                title: "A".into(),
+                url: String::new(),
+                is_dir: true,
+                children: vec![NavItem {
+                    id: "nav-a-b".into(),
+                    title: "B".into(),
+                    url: String::new(),
+                    is_dir: true,
+                    children: vec![nav("Deep", "/a/b/deep.md")],
+                }],
+            },
+            NavItem {
+                id: "nav-c".into(),
+                title: "C".into(),
+                url: String::new(),
+                is_dir: true,
+                children: vec![nav("Other", "/c/other.md")],
+            },
+            nav("Top", "/top.md"),
+        ];
+        let html = Renderer::render_sidebar_html(&items, "/a/b/deep.md", None);
+
+        assert!(html.starts_with(r#"<ul class="nav-tree">"#) && html.ends_with("</ul>"));
+        // every list child is an <li>; nothing (inputs, labels) sits directly in a <ul>
+        for chunk in html.split("<ul").skip(1) {
+            let inner = &chunk[chunk.find('>').unwrap() + 1..];
+            assert!(
+                inner.starts_with("<li") || inner.starts_with("</ul>"),
+                "{inner}"
+            );
+        }
+        assert_eq!(
+            html.matches("<details").count(),
+            html.matches("</details>").count()
+        );
+        // folders on the path to the current page are marked, others are not
+        assert!(
+            html.contains(r#"<details data-id="nav-a" open data-current>"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<details data-id="nav-a-b" open data-current>"#),
+            "{html}"
+        );
+        assert!(html.contains(r#"<details data-id="nav-c" open>"#), "{html}");
+        assert!(html.contains(r#"<li class="nav-file"><a href="/top.md">Top</a></li>"#));
     }
 
     #[test]
     fn layout_escapes_title_and_embeds_parts() {
         let html = Renderer::render_layout("<script>", "BODY", "SIDEBAR", "NAV");
         assert!(html.contains("<title>&lt;script&gt;</title>"), "{html}");
+        let footer = format!(
+            r#"<footer class="build-info">md-serve {}</footer>"#,
+            crate::version::SUMMARY.as_str()
+        );
+        assert!(html.contains(&footer), "{html}");
         for part in ["BODY", "SIDEBAR", "NAV", "/assets/mermaid.min.js"] {
             assert!(html.contains(part), "missing {part}");
         }

@@ -1,40 +1,39 @@
+/* Layout: fixed sidebar on the left, content fills the rest of the window.
+   The collapsed state is a class on <html>, set before first paint by common.js. */
+:root {
+    --sidebar-width: 300px;
+    --content-pad-x: 48px;
+}
 body {
-    box-sizing: border-box;
+    margin: 0;
     min-width: 200px;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 45px;
-    display: flex;
     font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Noto-Sans,Helvetica,Arial,sans-serif;
-    transition: margin-left 0.3s ease;
 }
 .sidebar {
-    width: 280px;
+    box-sizing: border-box;
+    width: var(--sidebar-width);
     position: fixed;
     top: 0; left: 0; bottom: 0;
     overflow-y: auto;
     background: #f6f8fa;
     border-right: 1px solid #d0d7de;
     padding: 20px;
-    transition: transform 0.3s ease;
     z-index: 100;
 }
-.sidebar.collapsed {
-    transform: translateX(-100%);
-}
 .main-content {
-    margin-left: 320px;
-    flex: 1;
-    padding: 20px;
-    transition: margin-left 0.3s ease, max-width 0.3s ease;
+    box-sizing: border-box;
+    margin-left: var(--sidebar-width);
+    min-width: 0;               /* wide tables / code scroll inside themselves, not the page */
+    padding: 32px var(--content-pad-x) 48px;
 }
-.main-content.expanded {
-    margin-left: 40px;
+.markdown-body .mermaid svg {
+    max-width: 100%;
+    height: auto;
 }
 .toggle-btn {
     position: fixed;
     top: 15px;
-    left: 300px;
+    left: calc(var(--sidebar-width) - 50px);
     z-index: 101;
     background: #f0f6fc;
     border: 1px solid rgba(27,31,35,0.15);
@@ -43,13 +42,29 @@ body {
     cursor: pointer;
     font-size: 14px;
     color: #0969da;
-    transition: left 0.3s ease;
 }
 .toggle-btn:hover {
     background: #ebf0f4;
 }
-.toggle-btn.collapsed {
-    left: 20px;
+html.sidebar-collapsed .sidebar {
+    transform: translateX(-100%);
+}
+html.sidebar-collapsed .main-content {
+    margin-left: 0;
+    padding-left: 72px;         /* keep clear of the toggle button */
+}
+html.sidebar-collapsed .toggle-btn {
+    left: 15px;
+}
+/* Animate only after the page has loaded (no slide on every navigation). */
+html.sidebar-animate .sidebar { transition: transform 0.25s ease; }
+html.sidebar-animate .main-content { transition: margin-left 0.25s ease, padding-left 0.25s ease; }
+html.sidebar-animate .toggle-btn { transition: left 0.25s ease; }
+
+/* Narrow screens: the sidebar overlays the content instead of pushing it. */
+@media (max-width: 800px) {
+    :root { --content-pad-x: 20px; }
+    .main-content { margin-left: 0; padding-left: 72px; }
 }
 .nav-buttons {
     margin-top: 40px;
@@ -95,45 +110,75 @@ body {
 .markdown-body table th {
     font-weight: 600;
 }
-input[type="checkbox"] {
-    display: none;
-}
-label {
-    cursor: pointer;
-    user-select: none;
-    font-weight: bold;
-}
-label::before {
-    content: "▶ ";
-    display: inline-block;
-    font-size: 0.8em;
-    transition: transform 0.2s ease;
-}
-ul {
-/*    max-height: 0;
-    overflow: hidden;*/
-    transition: max-height 0.3s ease-out;
-    list-style-type: disc;
-    padding-left: 20px;
-    margin: 0;
-}
-input[type="checkbox"]:checked ~ ul {
-/*    max-height: 300px;*/
-    transition: max-height 0.3s ease-in;
-}
-input[type="checkbox"]:checked + label::before {
-    transform: rotate(90deg);
-}
-li {
-    margin: 4px 0;
-}
 .sidebar h2 a {
     color: inherit;
     text-decoration: none;
 }
-.sidebar a.active {
+
+/* Sidebar file tree: nested lists, folders are <details>/<summary>. */
+.nav-tree,
+.nav-tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.nav-tree ul {
+    margin-left: 11px;              /* under the folder's chevron */
+    padding-left: 8px;
+    border-left: 1px solid #d0d7de; /* guide line showing nesting */
+}
+.nav-tree li {
+    margin: 1px 0;
+}
+.nav-tree summary {
+    display: flex;
+    align-items: center;
+    padding: 3px 6px 3px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
     font-weight: 600;
     color: #1f2328;
+    list-style: none;               /* hide the default marker (Firefox) */
+}
+.nav-tree summary::-webkit-details-marker {
+    display: none;                  /* hide the default marker (Chrome/Safari) */
+}
+.nav-tree summary::before {         /* chevron: points right when closed, down when open */
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: 0 9px 0 3px;
+    border-right: 2px solid #59636e;
+    border-bottom: 2px solid #59636e;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+.nav-tree details[open] > summary::before {
+    transform: rotate(45deg);
+}
+.nav-tree a {
+    display: block;
+    padding: 3px 6px 3px 24px;      /* text lines up with folder names */
+    border-radius: 6px;
+    color: #1f2328;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.nav-tree summary:hover,
+.nav-tree a:hover {
+    background: #eaeef2;
+}
+.nav-tree summary:focus-visible,
+.nav-tree a:focus-visible {
+    outline: 2px solid #0969da;
+    outline-offset: -2px;
+}
+.nav-tree a.active {
+    background: #ddf4ff;
+    color: #0969da;
+    font-weight: 600;
 }
 .mermaid-error {
     padding: 8px 12px;
@@ -142,4 +187,9 @@ li {
     border-radius: 6px;
     background: #ffebe9;
     color: #82071e;
+}
+.build-info {
+    margin-top: 32px;
+    font-size: 12px;
+    color: #59636e;
 }

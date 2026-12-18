@@ -9,6 +9,8 @@ highlighting. Everything it needs (CSS, Mermaid.js) is built into the binary.
 - Mermaid diagrams, either inline (`` ```mermaid ``) or linked from `.mmd` / `.mermaid` files
 - Syntax-highlighted code blocks, GitHub-flavoured Markdown (tables, task lists, strikethrough)
 - Previous / next page links, and a sidebar that highlights the current page
+- Collapsible sidebar and folders; what you collapsed is remembered across pages
+- Every page shows the build it was served by (version, branch, commit, commit date)
 - New or removed files show up without a restart (the tree is rescanned every couple of seconds)
 - Only serves files inside the docs directory; hidden files (such as `.git/`) are never served
 
@@ -128,6 +130,17 @@ md-serve is installed only through its Nix flake.
 nix profile install github:judiantara/md-serve   # add to your user profile
 nix run github:judiantara/md-serve -- ./docs     # or run it without installing
 ```
+
+Nix caches which commit a `github:` URL points to for up to an hour. Add `--refresh` to
+pick up a just-pushed commit (`nix run --refresh …`, `nix profile upgrade --refresh md-serve`).
+
+### Which build am I running?
+
+The footer of every page (and `md-serve --version`) shows the build, e.g.
+`md-serve 0.1.1 · main · a1b2c3d · 2026-12-18`: version, git branch, short commit and
+commit date. Compare the commit with the latest one on GitHub. `-dirty` means the build
+had uncommitted changes. Builds through the Nix flake show no branch, because Nix doesn't
+expose the branch name of a flake's source; the commit identifies the build.
 
 From a clone of this repository, `make install` adds md-serve to your Nix profile with
 `nix profile add .#md-serve` (and upgrades it when run again); `make uninstall` removes it.

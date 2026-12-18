@@ -34,14 +34,29 @@
           # Only what the build needs, so editing docs/devenv files doesn't trigger rebuilds.
           src = pkgs.lib.fileset.toSource {
             root = ./.;
-            fileset = pkgs.lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./src ./assets ];
+            fileset = pkgs.lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./build.rs ./src ./assets ];
           };
           cargoLock.lockFile = ./Cargo.lock;
 
           # syntect -> onig_sys: link the system oniguruma instead of building the bundled copy.
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.oniguruma ];
-          env.RUSTONIG_SYSTEM_LIBONIG = true;
+          env = {
+            RUSTONIG_SYSTEM_LIBONIG = true;
+          }
+          # Build info shown on every page and by `md-serve --version` (see build.rs).
+          # A flake build has no .git, so pass what the flake knows about its source.
+          # Flakes don't expose the branch name (`ref`) for github: sources, so it's
+          # usually absent; the commit and its date identify the build instead.
+          // pkgs.lib.optionalAttrs (self ? rev || self ? dirtyRev) {
+            MD_SERVE_GIT_REV = self.shortRev or self.dirtyShortRev;
+            MD_SERVE_GIT_DATE =
+              let d = self.lastModifiedDate;
+              in "${builtins.substring 0 4 d}-${builtins.substring 4 2 d}-${builtins.substring 6 2 d}";
+          }
+          // pkgs.lib.optionalAttrs (self.sourceInfo ? ref) {
+            MD_SERVE_GIT_BRANCH = self.sourceInfo.ref;
+          };
 
           meta = {
             description = cargoToml.package.description;

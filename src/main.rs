@@ -4,6 +4,7 @@ mod renderer;
 mod scanner;
 #[cfg(test)]
 mod test_util;
+mod version;
 
 use axum::{
     extract::{Path, State},
@@ -34,7 +35,7 @@ struct Asset;
 
 /// Serve a directory of markdown files (with mermaid diagrams) as a browsable site.
 #[derive(Parser, Debug)]
-#[command(version, about)]
+#[command(version = version::SUMMARY.as_str(), about)]
 struct Args {
     /// Documentation directory (defaults to the current directory)
     dir: Option<PathBuf>,
@@ -178,7 +179,11 @@ async fn serve(root: PathBuf, host: &str, port: u16, pid_file: Option<PathBuf>) 
         }
     }
 
-    println!("Server started offline at http://{}", addr);
+    println!(
+        "md-serve {} started offline at http://{}",
+        version::SUMMARY.as_str(),
+        addr
+    );
     if pid_file.is_none() {
         println!("Press Ctrl+C to stop.");
     }
@@ -452,7 +457,7 @@ mod tests {
             "{body}"
         );
         assert!(
-            !body.contains(r#"<li><a href="/README.md""#),
+            !body.contains(r#"href="/README.md""#),
             "root README hidden from sidebar"
         );
     }

@@ -2,7 +2,7 @@
 name = "md-serve"
 description = "Serve a directory of markdown files (with mermaid diagrams) as a browsable site"
 repository = "https://github.com/judiantara/md-serve"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 # Distributed only through the Nix flake, never via crates.io / `cargo install md-serve`.
 publish = false
