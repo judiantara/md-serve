@@ -101,7 +101,9 @@ flowchart LR
 
 ## Installation
 
-### Nix flake (NixOS / home-manager)
+md-serve is installed only through its Nix flake.
+
+### NixOS / home-manager
 
 ```nix
 {
@@ -118,24 +120,24 @@ flowchart LR
 ```
 
 `programs.md-serve.package` overrides the package. The flake also exposes
-`packages.<system>.default`, `overlays.default` and an app:
+`packages.<system>.default` and `overlays.default`.
+
+### Without a NixOS / home-manager configuration
 
 ```sh
-nix run github:judiantara/md-serve -- ./docs
+nix profile install github:judiantara/md-serve   # add to your user profile
+nix run github:judiantara/md-serve -- ./docs     # or run it without installing
 ```
 
-### Cargo
-
-```sh
-make install          # = cargo install --path . --locked  →  ~/.cargo/bin/md-serve
-```
-
-Building from source needs a C compiler (syntect bundles the Oniguruma regex library).
+From a clone of this repository, `make install` adds md-serve to your Nix profile with
+`nix profile add .#md-serve` (and upgrades it when run again); `make uninstall` removes it.
+Nix flakes only see files tracked by git, so commit or `git add` your changes first.
 
 ## Development
 
 The repo has a [devenv](https://devenv.sh) shell (`devenv shell`, or `direnv allow`) with
-the Rust toolchain. Common tasks are in the Makefile; run `make help` to list them:
+the Rust toolchain, `pkg-config` and Oniguruma. Common tasks are in the Makefile; run
+`make help` to list them:
 
 | Command                 | What it does                                   |
 |-------------------------|------------------------------------------------|
@@ -147,7 +149,7 @@ the Rust toolchain. Common tasks are in the Makefile; run `make help` to list th
 | `make lint`             | `cargo fmt --check` + `cargo clippy -- -D warnings` |
 | `make fmt`              | Format the code with rustfmt                   |
 | `make test`             | `cargo test`                                   |
-| `make install`          | Install `md-serve` into `~/.cargo/bin`         |
+| `make install` / `make uninstall` | Add to / remove from your Nix profile (flake build) |
 | `make nix-build`        | Build the flake package into `./result`        |
 | `make nix-check`        | `nix flake check`                              |
 | `make clean`            | Remove build artifacts                         |

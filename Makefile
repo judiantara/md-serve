@@ -1,22 +1,19 @@
 # md-serve — common tasks. Run `make` or `make help` to list targets.
 
-BIN     := md-serve
 DIR     ?= .
 HOST    ?= 127.0.0.1
 PORT    ?= 3000
-PREFIX  ?= $(HOME)/.cargo
 CARGO   ?= cargo
 NIX     ?= nix
 
 .DEFAULT_GOAL := help
-.PHONY: help build release run dev start stop stop-all status install uninstall check lint fmt fmt-check test clean \
-        nix-build nix-run nix-check nix-lock
+MAKEFLAGS += --always-make --no-print-directory --silent
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
+	grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
-	@echo
-	@echo "  Variables: DIR=$(DIR) HOST=$(HOST) PORT=$(PORT) PREFIX=$(PREFIX)"
+	echo
+	echo "  Variables: DIR=$(DIR) HOST=$(HOST) PORT=$(PORT)"
 
 build: ## Debug build
 	$(CARGO) build
@@ -40,13 +37,7 @@ stop-all: ## Stop every background server (all ports)
 	$(CARGO) run --release -- --kill-all
 
 status: ## Is a background server running on PORT?
-	@$(CARGO) run --release --quiet -- --status --port $(PORT)
-
-install: ## Install md-serve into PREFIX/bin (default ~/.cargo/bin)
-	$(CARGO) install --path . --locked --root "$(PREFIX)"
-
-uninstall: ## Remove md-serve from PREFIX/bin
-	$(CARGO) uninstall $(BIN) --root "$(PREFIX)"
+	$(CARGO) run --release --quiet -- --status --port $(PORT) || true
 
 check: ## Type-check without building
 	$(CARGO) check
@@ -66,6 +57,17 @@ test: ## Run tests
 clean: ## Remove build artifacts
 	$(CARGO) clean
 	rm -f result
+
+install: ## Install md-serve from this repo into your Nix profile (re-run to upgrade)
+	# `.#md-serve` (not `.`) so the profile entry is named md-serve, not after this directory
+	if $(NIX) profile list --json | grep -q '"md-serve":'; then \
+		$(NIX) profile upgrade md-serve; \
+	else \
+		$(NIX) profile add .#md-serve; \
+	fi
+
+uninstall: ## Remove md-serve from your Nix profile
+	$(NIX) profile remove md-serve
 
 nix-build: ## Build the flake package (./result/bin/md-serve)
 	$(NIX) build .#default
