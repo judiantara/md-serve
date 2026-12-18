@@ -24,8 +24,8 @@ release: ## Optimized build (target/release/md-serve)
 run: ## Serve DIR (default: .) on HOST:PORT
 	$(CARGO) run --release -- "$(DIR)" --host $(HOST) --port $(PORT)
 
-dev: ## Serve DIR with a debug build (faster to compile)
-	$(CARGO) run -- "$(DIR)" --host $(HOST) --port $(PORT)
+dev: ## Serve DIR with a debug build (faster to compile), logging every request
+	$(CARGO) run -- "$(DIR)" --host $(HOST) --port $(PORT) --verbose
 
 start: ## Serve DIR in the background (release build)
 	$(CARGO) run --release -- "$(DIR)" --host $(HOST) --port $(PORT) --daemon
