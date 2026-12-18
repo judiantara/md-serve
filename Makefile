@@ -1,4 +1,5 @@
 # md-serve — common tasks. Run `make` or `make help` to list targets.
+MAKEFLAGS += --always-make --no-print-directory --silent
 
 DIR     ?= .
 HOST    ?= 127.0.0.1
@@ -7,7 +8,8 @@ CARGO   ?= cargo
 NIX     ?= nix
 
 .DEFAULT_GOAL := help
-MAKEFLAGS += --always-make --no-print-directory --silent
+
+.ONESHELL: $(MAKECMDGOALS)
 
 help: ## Show this help
 	grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -18,14 +20,14 @@ help: ## Show this help
 build: ## Debug build
 	$(CARGO) build
 
-release: ## Optimized build (target/release/md-serve)
+release: clean lint check ## Optimized build (target/release/md-serve)
 	$(CARGO) build --release
 
 run: ## Serve DIR (default: .) on HOST:PORT
 	$(CARGO) run --release -- "$(DIR)" --host $(HOST) --port $(PORT)
 
-dev: ## Serve DIR with a debug build (faster to compile)
-	$(CARGO) run -- "$(DIR)" --host $(HOST) --port $(PORT)
+dev: ## Serve DIR with a debug build (faster to compile), logging every request
+	$(CARGO) run -- "$(DIR)" --host $(HOST) --port $(PORT) --verbose
 
 start: ## Serve DIR in the background (release build)
 	$(CARGO) run --release -- "$(DIR)" --host $(HOST) --port $(PORT) --daemon

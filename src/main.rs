@@ -22,7 +22,10 @@ use scanner::{is_markdown, is_mermaid, resolve_within, DocSiteMap};
 use std::{
     ffi::OsString,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -63,6 +66,21 @@ struct Args {
     /// Log file for --daemon [default: next to the PID file, <port>.log]
     #[arg(long, value_name = "PATH")]
     log_file: Option<PathBuf>,
+    /// Log every request (and the directory scan); errors are always shown
+    #[arg(short, long)]
+    verbose: bool,
+}
+
+/// Set once from --verbose at startup; read by `verbose!`.
+static VERBOSE: AtomicBool = AtomicBool::new(false);
+
+/// `println!` that only prints with --verbose.
+macro_rules! verbose {
+    ($($arg:tt)*) => {
+        if VERBOSE.load(Ordering::Relaxed) {
+            println!($($arg)*);
+        }
+    };
 }
 
 #[derive(Clone)]
@@ -85,6 +103,7 @@ impl AppState {
 
 fn main() {
     let args = Args::parse();
+    VERBOSE.store(args.verbose, Ordering::Relaxed);
 
     #[cfg(unix)]
     let pid_file = args
@@ -125,13 +144,16 @@ fn main() {
 
     #[cfg(unix)]
     if args.daemon {
-        let serve_args: Vec<OsString> = vec![
+        let mut serve_args: Vec<OsString> = vec![
             root.clone().into(),
             "--host".into(),
             args.host.clone().into(),
             "--port".into(),
             args.port.to_string().into(),
         ];
+        if args.verbose {
+            serve_args.push("--verbose".into());
+        }
         let mut stop_cmd = String::from("md-serve --stop");
         if args.port != 3000 {
             stop_cmd.push_str(&format!(" --port {}", args.port));
@@ -156,7 +178,7 @@ fn main() {
 /// Run the HTTP server in the foreground until Ctrl+C / SIGTERM. A `pid_file`
 /// (used by --daemon) is written once listening and removed on shutdown.
 async fn serve(root: PathBuf, host: &str, port: u16, pid_file: Option<PathBuf>) {
-    println!("Scanning documentation directory: {:?}", root);
+    verbose!("Scanning documentation directory: {:?}", root);
     let app = router(root);
 
     let addr = format!("{}:{}", host, port);
@@ -199,7 +221,7 @@ async fn serve(root: PathBuf, host: &str, port: u16, pid_file: Option<PathBuf>) 
         eprintln!("Server error: {}", e);
         std::process::exit(1);
     }
-    println!("Server stopped.");
+    println!("\nServer stopped.");
 }
 
 /// The HTTP routes for a docs directory. `root` must be canonical.
@@ -213,6 +235,8 @@ fn router(root: PathBuf) -> Router {
         .route("/", get(index_handler))
         .route("/{*path}", get(page_handler))
         .route("/assets/{*path}", get(asset_handler))
+        // Browsers ask for /favicon.ico on their own; serve the bundled icon.
+        .route("/favicon.ico", get(favicon_handler))
         .with_state(state)
 }
 
@@ -260,17 +284,17 @@ async fn page_handler(
     // Canonicalize and require the result to stay inside the docs root (blocks `..`,
     // encoded traversal, symlink escapes and hidden files like `.git/config`).
     let target_path = resolve_within(&state.root, &state.root.join(&path)).ok_or_else(|| {
-        println!("Not found or outside docs root: {}", path);
+        verbose!("Not found or outside docs root: {}", path);
         StatusCode::NOT_FOUND
     })?;
 
     if !target_path.is_file() {
         return Err(StatusCode::NOT_FOUND);
     }
-    println!("Serving {}", target_path.display());
+    verbose!("Serving {}", target_path.display());
 
     let content = tokio::fs::read(&target_path).await.map_err(|e| {
-        println!("Unable to read file {}: {}", target_path.display(), e);
+        eprintln!("Unable to read file {}: {}", target_path.display(), e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
@@ -363,9 +387,17 @@ fn page_html(sitemap: &DocSiteMap, rel_path: &str, title: &str, html_content: &s
     Renderer::render_layout(&page_title, html_content, &sidebar_html, &nav_buttons)
 }
 
+async fn favicon_handler() -> impl IntoResponse {
+    serve_asset("favicon.ico")
+}
+
 async fn asset_handler(Path(path): Path<String>) -> impl IntoResponse {
-    if let Some(file) = Asset::get(&path) {
-        let mime = mime_guess::from_path(&path).first_or_octet_stream();
+    serve_asset(&path)
+}
+
+fn serve_asset(path: &str) -> Response {
+    if let Some(file) = Asset::get(path) {
+        let mime = mime_guess::from_path(path).first_or_octet_stream();
         (
             StatusCode::OK,
             [(header::CONTENT_TYPE, mime.as_ref().to_string())],
@@ -519,6 +551,14 @@ mod tests {
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
+    #[tokio::test]
+    async fn favicon_is_served() {
+        let (_dir, root) = fixture();
+        let (status, ct, _) = get(&root, "/favicon.ico").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(ct.contains("icon"), "{ct}");
+    }
+
     #[test]
     fn cli_short_options() {
         let args = Args::try_parse_from([
@@ -541,9 +581,16 @@ mod tests {
         assert!(Args::try_parse_from(["md-serve", "-s"]).unwrap().stop);
         assert!(Args::try_parse_from(["md-serve", "-a"]).unwrap().status);
         assert!(Args::try_parse_from(["md-serve", "-k"]).unwrap().kill_all);
+        assert!(Args::try_parse_from(["md-serve", "-v"]).unwrap().verbose);
+        assert!(
+            Args::try_parse_from(["md-serve", "--verbose"])
+                .unwrap()
+                .verbose
+        );
 
         let defaults = Args::try_parse_from(["md-serve"]).unwrap();
         assert_eq!((defaults.host.as_str(), defaults.port), ("127.0.0.1", 3000));
+        assert!(!defaults.verbose);
     }
 
     #[test]

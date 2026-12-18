@@ -161,7 +161,7 @@ impl Renderer {
     <title>{title}</title>
     <link rel="stylesheet" href="/assets/github-markdown.css">
     <link rel="stylesheet" href="/assets/common.css">
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="/favicon.ico">
     <script src="/assets/mermaid.min.js"></script>
     <script src="/assets/common.js"></script>
   </head>

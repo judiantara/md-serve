@@ -34,6 +34,7 @@ md-serve ./docs --host 0.0.0.0  # listen on all interfaces (makes the docs reach
 | `-k, --kill-all`    |                                      | Stop all background servers (every port) |
 | `-i, --pid-file <PATH>` | `$XDG_RUNTIME_DIR/md-serve/<port>.pid` | PID file used by the three options above |
 | `--log-file <PATH>` | `<port>.log` next to the PID file    | Where the background server's output goes |
+| `-v, --verbose`     |                                      | Log every request (and the directory scan); errors are always shown |
 | `-h, --help`        |                                      | Show help                                |
 
 ### Running in the background
